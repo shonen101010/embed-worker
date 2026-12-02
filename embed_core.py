@@ -1,43 +1,38 @@
 #!/usr/bin/env python3
-"""Yahoo GUCCI dual embedding — Kaggle version.
+"""Dual image embedding core (CPU/GPU).
 
-Same computation as work/yahoo_embed/pc_kit/embed_pc.py (and the Colab
-notebook): one download per image feeds both models:
+One download per image feeds both models:
 
   raw DINOv2 ViT-L/14            -> 'dino'    (1024-dim, L2-normalised)
   trained model (ArcFace pilot)  -> 'arcface' (512-dim,  L2-normalised)
 
-Kaggle conventions:
-  inputs   /kaggle/input/<dataset-slug>/model_pilot.pth
-           /kaggle/input/<dataset-slug>/remaining.csv   (id, image_url, part)
-           optional: done_ids.txt (one id per line) in the dataset or in
-           /kaggle/working — those ids are skipped (session-to-session resume)
-  outputs  /kaggle/working/results/part{N}_chunk{NNN}.npz
+Conventions (directories are overridable via environment variables
+EMBED_INPUT_DIR / EMBED_OUT_DIR / EMBED_ASSETS_DIR):
+  inputs   <input-dir>/model_pilot.pth
+           <input-dir>/remaining.csv   (id, image_url, part)
+           optional: done_ids.txt (one id per line) — those ids are
+           skipped (session-to-session resume)
+  outputs  <out-dir>/part{N}_chunk{NNN}.npz
            (keys: ids int64 / dino float32 N×1024 / arcface float32 N×512 /
-            failed empty <U64 — exactly the importer's format)
-           /kaggle/working/results/part{N}_failed.json
+            failed empty <U64)
+           <out-dir>/part{N}_failed.json
 
 `part` is the ORIGINAL job part number carried in remaining.csv, so output
-chunks keep the original numbering and merge with Colab/PC results.
-Within a session the run is resumable: ids already in saved chunks or in
-the failed list are skipped on re-run. To retry failed downloads, delete
-the part{N}_failed.json from the outputs before re-running.
+chunks keep the original numbering and merge with results from other
+runners. Within a session the run is resumable: ids already in saved
+chunks or in the failed list are skipped on re-run. To retry failed
+downloads, delete the part{N}_failed.json from the outputs before
+re-running.
 
 The trained weights are verified by size + md5 at startup; the script
 refuses to run on a mismatch. First run downloads the DINOv2 code (GitHub
-zip) and the pretrained backbone weights (~1.2 GB) into the working dir —
-internet must be ON (notebook setting / kernel metadata).
+zip) and the pretrained backbone weights (~1.2 GB) into the assets dir —
+internet access is required.
 
-Kaggle gives T4 x2; this script deliberately uses ONE GPU (cuda:0) — the
-job is download-bound as much as compute-bound, and a single T4 at batch
-32 already matches the Colab throughput. GPU quota burns 1 h per session
-hour regardless of how many cards are used.
-
-Runs top-to-bottom unattended (Save & Run All / `kaggle kernels push`):
-no upload widgets, no Drive mount, no interactive input.
+Runs top-to-bottom unattended: no interactive input.
 
 Local use (syntax/smoke):
-  python3 kaggle_embed.py --input-dir DIR --out-dir DIR --limit 5
+  python3 embed_core.py --input-dir DIR --out-dir DIR --limit 5
 """
 import argparse, csv, glob, hashlib, io, json, os, sys, threading, time
 import urllib.request, zipfile
