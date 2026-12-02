@@ -1,0 +1,7 @@
+# torch / torchvision are installed in the workflow from the CPU wheel
+# index (https://download.pytorch.org/whl/cpu) to avoid the CUDA build.
+numpy
+requests
+pillow
+psycopg[binary]
+cryptography

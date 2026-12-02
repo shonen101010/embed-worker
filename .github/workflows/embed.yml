@@ -1,0 +1,57 @@
+name: embed-worker
+
+# Generic CPU image-embedding worker.
+# Triggers: manual dispatch only. No artifacts are uploaded — inputs are
+# read from a Postgres staging table and results are written back to it,
+# both via repository secrets that are never part of this repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_name:
+        description: "staging job name to process"
+        type: string
+        required: true
+        default: "bench-public"
+      mode:
+        description: "single = shard 0 only, parallel = shards 0-4"
+        type: choice
+        options: [single, parallel]
+        default: single
+      shard:
+        description: "shard number when mode=single"
+        type: string
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.mode == 'parallel' && '[0,1,2,3,4]' || format('[{0}]', inputs.shard)) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies (timed)
+        run: |
+          echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install -r requirements.txt
+          echo "setup_seconds=$(( $(date +%s) - T0 ))" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run worker (counts and timings only in log)
+        env:
+          NEON_URL: ${{ secrets.NEON_URL }}
+          WEIGHT_KEY: ${{ secrets.WEIGHT_KEY }}
+          JOB_NAME: ${{ inputs.job_name }}
+          SHARD: ${{ matrix.shard }}
+        run: python worker.py
