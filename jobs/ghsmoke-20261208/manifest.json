@@ -1,8 +1,0 @@
-{
- "job": "ghsmoke-20261208",
- "shard_size": 1500,
- "shards": {
-  "0": 200
- },
- "total": 200
-}
