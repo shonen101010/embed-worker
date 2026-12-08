@@ -1,0 +1,8 @@
+{
+ "job": "ec1208-r2-qoo",
+ "shard_size": 1500,
+ "shards": {
+  "0": 32
+ },
+ "total": 32
+}
