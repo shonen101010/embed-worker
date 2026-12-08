@@ -1,0 +1,8 @@
+{
+ "job": "ec1208-major-brandcollect",
+ "shard_size": 1500,
+ "shards": {
+  "0": 297
+ },
+ "total": 297
+}
