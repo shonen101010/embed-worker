@@ -1,0 +1,8 @@
+{
+ "job": "ec1208-r2-kingram",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1043
+ },
+ "total": 1043
+}
