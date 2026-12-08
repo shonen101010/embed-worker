@@ -1,20 +1,22 @@
 name: embed-worker
 
 # Generic CPU image-embedding worker.
-# Triggers: manual dispatch only. No artifacts are uploaded — inputs are
-# read from a Postgres staging table and results are written back to it,
-# both via repository secrets that are never part of this repository.
+# Triggers: manual dispatch only. Handoff is GitHub-native:
+#   input  — an AES-256-GCM-encrypted job shard committed under
+#            jobs/<job_name>/shard<N>.csv.enc (key = JOB_KEY secret);
+#   output — result vectors uploaded as a workflow artifact named
+#            res-<job_name>-s<shard>. No external database is used.
 
 on:
   workflow_dispatch:
     inputs:
       job_name:
-        description: "staging job name to process"
+        description: "job name staged under jobs/<job_name>/"
         type: string
         required: true
         default: "bench-public"
       mode:
-        description: "single = shard 0 only, parallel = shards 0-4"
+        description: "single = one shard, parallel = shard_list"
         type: choice
         options: [single, parallel]
         default: single
@@ -22,6 +24,10 @@ on:
         description: "shard number when mode=single"
         type: string
         default: "0"
+      shard_list:
+        description: "JSON list of shards when mode=parallel"
+        type: string
+        default: "[0,1,2,3,4]"
 
 permissions:
   contents: read
@@ -33,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.mode == 'parallel' && '[0,1,2,3,4]' || format('[{0}]', inputs.shard)) }}
+        shard: ${{ fromJSON(inputs.mode == 'parallel' && inputs.shard_list || format('[{0}]', inputs.shard)) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,8 +56,17 @@ jobs:
 
       - name: Run worker (counts and timings only in log)
         env:
-          NEON_URL: ${{ secrets.NEON_URL }}
+          JOB_KEY: ${{ secrets.JOB_KEY }}
           WEIGHT_KEY: ${{ secrets.WEIGHT_KEY }}
           JOB_NAME: ${{ inputs.job_name }}
           SHARD: ${{ matrix.shard }}
         run: python worker.py
+
+      - name: Upload results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: res-${{ inputs.job_name }}-s${{ matrix.shard }}
+          path: _work/results/
+          if-no-files-found: warn
+          retention-days: 14

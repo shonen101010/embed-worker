@@ -3,5 +3,4 @@
 numpy
 requests
 pillow
-psycopg[binary]
 cryptography

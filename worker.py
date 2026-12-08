@@ -1,54 +1,56 @@
 #!/usr/bin/env python3
-"""Embedding worker for GitHub Actions (public-repo edition).
+"""Embedding worker for GitHub Actions (GitHub-native handoff edition).
 
-Data flow — nothing sensitive lives in this repository:
-  input : rows (item_id, image_url) are read from a Postgres staging
-          table `gha_jobs`, reached with the NEON_URL secret.
+Data flow — nothing sensitive lives in this repository, and no external
+database or staging service is contacted:
+
+  input : the job shard committed at jobs/<JOB_NAME>/shard<SHARD>.csv.enc
+          (AES-256-GCM ciphertext; key arrives as the JOB_KEY secret).
+          Decrypted in the runner only; the plaintext is the embed_core
+          job CSV (id, image_url, part). Image URLs never appear in
+          plaintext in this repository or in the workflow logs.
   weights: the trained model file is stored in this repo ONLY as
           AES-256-GCM ciphertext parts under weights/. The key arrives
           as the WEIGHT_KEY secret and exists only in this process.
-  output: result vectors are written back to the staging table
-          `gha_results`. No workflow artifacts are produced.
+  output: result vectors (npz chunks + failed-id list) are left in
+          _work/results/ and uploaded by the workflow as an Actions
+          artifact named res-<JOB_NAME>-s<SHARD>. The operator side
+          downloads the artifacts and writes the vectors into the local
+          database; the runner itself writes nowhere.
 
 Logs contain counts and timings only — never URLs, item titles,
 connection strings or keys.
 
 Env:
-  NEON_URL    Postgres DSN for the staging database (secret)
-  WEIGHT_KEY  base64-encoded 32-byte AES key (secret)
-  JOB_NAME    staging job name to process
+  JOB_KEY     base64-encoded 32-byte AES key for the job shard (secret)
+  WEIGHT_KEY  base64-encoded 32-byte AES key for the weights (secret)
+  JOB_NAME    job name to process
   SHARD       shard number within the job
   BATCH       inference batch size (default 8)
 """
-import base64, csv, io, json, os, subprocess, sys, time
+import base64, glob, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def log(**kw):
     print(json.dumps(kw), flush=True)
 
-def fetch_rows(dsn, job, shard):
-    import psycopg
-    with psycopg.connect(dsn, connect_timeout=30) as conn, conn.cursor() as cur:
-        cur.execute("SELECT item_id, image_url FROM gha_jobs"
-                    " WHERE job_name=%s AND shard=%s ORDER BY item_id",
-                    (job, shard))
-        return cur.fetchall()
+def aad_for(job, shard):
+    return f"embed-jobs-v1|{job}|{shard}".encode()
 
-def download_timing(rows):
-    """Fetch every URL once, count successes, time it. URLs are never logged."""
-    import requests
-    ok = 0
-    t0 = time.time()
-    sess = requests.Session()
-    for _item_id, url in rows:
-        try:
-            r = sess.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
-            if r.status_code == 200 and r.content:
-                ok += 1
-        except Exception:
-            pass
-    return ok, time.time() - t0
+def decrypt_job_shard(job, shard, dest):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    key = base64.b64decode(os.environ["JOB_KEY"])
+    path = os.path.join(HERE, "jobs", job, f"shard{shard}.csv.enc")
+    if not os.path.exists(path):
+        sys.exit(f"job shard not found in checkout: jobs/{job}/shard{shard}.csv.enc")
+    blob = open(path, "rb").read()
+    nonce, ct = blob[:12], blob[12:]
+    pt = AESGCM(key).decrypt(nonce, ct, aad_for(job, shard))
+    with open(dest, "wb") as f:
+        f.write(pt)
+    # count data rows without logging any content
+    return max(0, pt.count(b"\n") - 1) if pt.endswith(b"\n") else pt.count(b"\n")
 
 def decrypt_weights(work_input):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -66,50 +68,11 @@ def decrypt_weights(work_input):
         f.write(pt)
     return len(pt)
 
-def write_results(dsn, job, npz_paths, failed_ids):
-    import numpy as np
-    import psycopg
-    done = 0
-    with psycopg.connect(dsn, connect_timeout=30) as conn, conn.cursor() as cur:
-        for path in npz_paths:
-            z = np.load(path)
-            ids, dino, arc = z["ids"], z["dino"], z["arcface"]
-            for i in range(len(ids)):
-                cur.execute(
-                    "INSERT INTO gha_results(job_name, item_id, dino, arcface, ok)"
-                    " VALUES (%s,%s,%s,%s,true)"
-                    " ON CONFLICT (job_name, item_id) DO UPDATE"
-                    " SET dino=EXCLUDED.dino, arcface=EXCLUDED.arcface,"
-                    "     ok=true, updated_at=now()",
-                    (job, int(ids[i]),
-                     dino[i].astype("float32").tobytes(),
-                     arc[i].astype("float32").tobytes()))
-                done += 1
-        for fid in failed_ids:
-            cur.execute(
-                "INSERT INTO gha_results(job_name, item_id, ok)"
-                " VALUES (%s,%s,false)"
-                " ON CONFLICT (job_name, item_id) DO UPDATE"
-                " SET ok=false, updated_at=now()",
-                (job, int(fid)))
-        conn.commit()
-    return done
-
 def main():
     job = os.environ["JOB_NAME"]
     shard = int(os.environ.get("SHARD", "0"))
     batch = os.environ.get("BATCH", "8")
-    dsn = os.environ["NEON_URL"]
     t_start = time.time()
-
-    rows = fetch_rows(dsn, job, shard)
-    log(stage="fetched_rows", count=len(rows))
-    if not rows:
-        sys.exit(f"no staging rows for job={job} shard={shard}")
-
-    dl_ok, dl_sec = download_timing(rows)
-    log(stage="download_only", ok=dl_ok, total=len(rows),
-        seconds=round(dl_sec, 1))
 
     work = os.path.join(HERE, "_work")
     inp = os.path.join(work, "input")
@@ -117,11 +80,13 @@ def main():
     assets = os.path.join(work, "assets")
     for d in (inp, out, assets):
         os.makedirs(d, exist_ok=True)
-    with open(os.path.join(inp, "remaining.csv"), "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["id", "image_url", "part"])
-        for item_id, url in rows:
-            w.writerow([item_id, url, shard])
+
+    t0 = time.time()
+    n_rows = decrypt_job_shard(job, shard, os.path.join(inp, "remaining.csv"))
+    log(stage="job_decrypted", job=job, shard=shard, rows=n_rows,
+        seconds=round(time.time() - t0, 1))
+    if n_rows <= 0:
+        sys.exit(f"empty job shard for job={job} shard={shard}")
 
     t0 = time.time()
     size = decrypt_weights(inp)
@@ -144,19 +109,20 @@ def main():
         if "model_pilot.pth OK" in line or "done" in line.lower():
             print(line, flush=True)
 
-    import glob
-    npz_paths = sorted(glob.glob(os.path.join(out, "*.npz")))
+    import numpy as np
+    n_ok = 0
+    for p in sorted(glob.glob(os.path.join(out, "*.npz"))):
+        n_ok += len(np.load(p)["ids"])
     failed_ids = []
     for p in sorted(glob.glob(os.path.join(out, "*_failed.json"))):
         try:
             failed_ids += [int(x) for x in json.load(open(p))]
         except Exception:
             pass
-    n_written = write_results(dsn, job, npz_paths, failed_ids)
-    log(stage="done", job=job, shard=shard, embedded_ok=n_written,
+    log(stage="done", job=job, shard=shard, embedded_ok=n_ok,
         failed=len(failed_ids),
         embed_seconds=round(embed_sec, 1),
-        embed_items_per_sec=round(n_written / max(1.0, embed_sec), 3),
+        embed_items_per_sec=round(n_ok / max(1.0, embed_sec), 3),
         total_seconds=round(time.time() - t_start, 1))
 
 if __name__ == "__main__":
