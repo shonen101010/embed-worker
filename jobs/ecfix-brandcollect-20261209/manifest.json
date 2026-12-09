@@ -1,0 +1,8 @@
+{
+ "job": "ecfix-brandcollect-20261209",
+ "shard_size": 1500,
+ "shards": {
+  "0": 72
+ },
+ "total": 72
+}
