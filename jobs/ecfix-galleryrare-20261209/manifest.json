@@ -1,0 +1,9 @@
+{
+ "job": "ecfix-galleryrare-20261209",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1500,
+  "1": 1128
+ },
+ "total": 2628
+}
