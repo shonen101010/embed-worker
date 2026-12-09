@@ -1,0 +1,9 @@
+{
+ "job": "ec1209-r2-vestiaire",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1500,
+  "1": 482
+ },
+ "total": 1982
+}
