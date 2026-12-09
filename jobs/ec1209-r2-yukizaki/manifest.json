@@ -1,0 +1,8 @@
+{
+ "job": "ec1209-r2-yukizaki",
+ "shard_size": 1500,
+ "shards": {
+  "0": 54
+ },
+ "total": 54
+}
