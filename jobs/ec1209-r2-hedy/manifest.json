@@ -1,0 +1,8 @@
+{
+ "job": "ec1209-r2-hedy",
+ "shard_size": 1500,
+ "shards": {
+  "0": 7
+ },
+ "total": 7
+}
