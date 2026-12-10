@@ -1,0 +1,8 @@
+{
+ "job": "ec1210-r1-trefac",
+ "shard_size": 1500,
+ "shards": {
+  "0": 147
+ },
+ "total": 147
+}
