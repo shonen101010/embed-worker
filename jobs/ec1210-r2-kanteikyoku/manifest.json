@@ -1,0 +1,9 @@
+{
+ "job": "ec1210-r2-kanteikyoku",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1500,
+  "1": 555
+ },
+ "total": 2055
+}
