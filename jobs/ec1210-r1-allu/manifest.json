@@ -1,0 +1,8 @@
+{
+ "job": "ec1210-r1-allu",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1074
+ },
+ "total": 1074
+}
