@@ -1,0 +1,9 @@
+{
+ "job": "mega1212-wastenot",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1500,
+  "1": 850
+ },
+ "total": 2350
+}
