@@ -1,0 +1,9 @@
+{
+ "job": "mega1212-kindal",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1500,
+  "1": 1408
+ },
+ "total": 2908
+}
