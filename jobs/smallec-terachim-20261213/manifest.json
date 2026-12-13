@@ -1,8 +1,0 @@
-{
- "job": "smallec-terachim-20261213",
- "shard_size": 1500,
- "shards": {
-  "0": 7
- },
- "total": 7
-}
