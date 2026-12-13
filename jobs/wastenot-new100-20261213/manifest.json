@@ -1,0 +1,8 @@
+{
+ "job": "wastenot-new100-20261213",
+ "shard_size": 1500,
+ "shards": {
+  "0": 65
+ },
+ "total": 65
+}
