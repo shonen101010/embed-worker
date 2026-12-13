@@ -1,0 +1,8 @@
+{
+ "job": "smallec-vintagemode-20261214",
+ "shard_size": 1500,
+ "shards": {
+  "0": 328
+ },
+ "total": 328
+}
