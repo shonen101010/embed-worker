@@ -1,0 +1,8 @@
+{
+ "job": "smallec-rodeodrive-20261215",
+ "shard_size": 1500,
+ "shards": {
+  "0": 1206
+ },
+ "total": 1206
+}
