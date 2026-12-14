@@ -1,0 +1,8 @@
+{
+ "job": "smallec-maruman-20261214",
+ "shard_size": 1500,
+ "shards": {
+  "0": 311
+ },
+ "total": 311
+}
