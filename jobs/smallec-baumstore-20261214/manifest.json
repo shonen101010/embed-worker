@@ -1,8 +1,0 @@
-{
- "job": "smallec-baumstore-20261214",
- "shard_size": 1500,
- "shards": {
-  "0": 6
- },
- "total": 6
-}
