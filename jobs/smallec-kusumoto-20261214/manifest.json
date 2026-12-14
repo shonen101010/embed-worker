@@ -1,0 +1,8 @@
+{
+ "job": "smallec-kusumoto-20261214",
+ "shard_size": 1500,
+ "shards": {
+  "0": 77
+ },
+ "total": 77
+}
