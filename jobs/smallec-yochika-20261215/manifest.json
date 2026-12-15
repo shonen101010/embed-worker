@@ -1,0 +1,8 @@
+{
+ "job": "smallec-yochika-20261215",
+ "shard_size": 1500,
+ "shards": {
+  "0": 250
+ },
+ "total": 250
+}
