@@ -1,0 +1,8 @@
+{
+ "job": "trianglemt_20261216",
+ "shard_size": 1500,
+ "shards": {
+  "0": 40
+ },
+ "total": 40
+}
