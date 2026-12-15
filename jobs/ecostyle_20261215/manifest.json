@@ -1,0 +1,8 @@
+{
+ "job": "ecostyle_20261215",
+ "shard_size": 1500,
+ "shards": {
+  "0": 736
+ },
+ "total": 736
+}
