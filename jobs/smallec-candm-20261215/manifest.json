@@ -1,8 +1,0 @@
-{
- "job": "smallec-candm-20261215",
- "shard_size": 1500,
- "shards": {
-  "0": 36
- },
- "total": 36
-}
