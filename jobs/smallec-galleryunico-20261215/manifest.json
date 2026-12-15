@@ -1,8 +1,0 @@
-{
- "job": "smallec-galleryunico-20261215",
- "shard_size": 1500,
- "shards": {
-  "0": 10
- },
- "total": 10
-}
