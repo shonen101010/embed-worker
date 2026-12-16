@@ -1,0 +1,8 @@
+{
+ "job": "smallec-sanya-20261216",
+ "shard_size": 1500,
+ "shards": {
+  "0": 56
+ },
+ "total": 56
+}
