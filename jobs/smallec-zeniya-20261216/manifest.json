@@ -1,0 +1,8 @@
+{
+ "job": "smallec-zeniya-20261216",
+ "shard_size": 1500,
+ "shards": {
+  "0": 74
+ },
+ "total": 74
+}
