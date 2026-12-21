@@ -1,8 +1,0 @@
-{
- "job": "watch-offmall-prio1b",
- "shard_size": 1500,
- "shards": {
-  "0": 263
- },
- "total": 263
-}
