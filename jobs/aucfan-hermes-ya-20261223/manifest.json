@@ -1,0 +1,8 @@
+{
+ "job": "aucfan-hermes-ya-20261223",
+ "shard_size": 2000,
+ "shards": {
+  "0": 1372
+ },
+ "total": 1372
+}
