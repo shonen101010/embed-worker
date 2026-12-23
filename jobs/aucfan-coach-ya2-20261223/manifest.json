@@ -1,0 +1,9 @@
+{
+ "job": "aucfan-coach-ya2-20261223",
+ "shard_size": 2000,
+ "shards": {
+  "0": 2000,
+  "1": 570
+ },
+ "total": 2570
+}
